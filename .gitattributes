@@ -1,0 +1,3 @@
+# Los scripts corren en Cloud Shell: siempre con saltos de linea de Linux
+*.sh text eol=lf
+Dockerfile text eol=lf

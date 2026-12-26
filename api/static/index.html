@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RetailSmart · Inteligencia comercial</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='4' fill='%230b1b33'/><path d='M3 12V9h2v3z' fill='%23ff8a4c'/><path d='M7 12V6h2v6z' fill='%2322d3b0'/><path d='M11 12V3h2v9z' fill='%235aa2ff'/></svg>">
+  <link rel="stylesheet" href="/static/estilos.css?v=3.0.0">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.js"
+          integrity="sha384-4W8gMhOYqk0FPg9sAMkb3g/P2fXtzbUyDUUgMlA1EEig8z/U/13EYUjErc1H382b"
+          crossorigin="anonymous" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-geo@4.3.3/build/index.umd.min.js"
+          integrity="sha384-w1pUD3mXXBR/E/GTwT4uFKy89MVbiK9B2muZoTm4RLgdZM9u1xnIgzUlixoW/NLR"
+          crossorigin="anonymous" defer></script>
+  <script src="/static/panel.js?v=3.0.0" defer></script>
+</head>
+<body>
+<header>
+  <div class="barra"><div class="ancho">
+    <div class="marca">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 26v-7h6v7z" fill="#ff8a4c"/><path d="M13 26V12h6v14z" fill="#22d3b0"/><path d="M22 26V5h6v21z" fill="#5aa2ff"/></svg>
+      <h1>RetailSmart</h1>
+    </div>
+    <nav role="tablist" aria-label="Vistas del tablero">
+      <button role="tab" id="tab-historico" aria-controls="vista-historico" aria-selected="true">Histórico</button>
+      <button role="tab" id="tab-tiempo-real" aria-controls="vista-tiempo-real" aria-selected="false" tabindex="-1">Tiempo real</button>
+      <button role="tab" id="tab-apps" aria-controls="vista-apps" aria-selected="false" tabindex="-1">Servicios para apps</button>
+    </nav>
+    <span id="modo-demo" class="etiqueta-demo" hidden>Datos de ejemplo</span>
+  </div></div>
+  <div class="portada"><div class="ancho">
+    <div>
+      <p class="titular" id="titular">Ventas globales, de 2010 a hoy</p>
+      <p class="bajada" id="bajada"></p>
+    </div>
+    <div class="flujo" role="img" aria-label="Flujo de datos. Lotes: Olist, TheLook y UCI pasan por Bronce, Plata y Oro. Tiempo real: los clics pasan por Pub/Sub, Dataflow y BigQuery. Ambos llegan a las apps y a este tablero por la API en Cloud Run.">
+      <div class="rutas" aria-hidden="true">
+        <div class="ruta" data-ruta="historico"><b>Lotes</b><span>Fuentes</span><i></i><span>Bronce</span><i></i><span>Plata</span><i></i><span>Oro</span></div>
+        <div class="ruta" data-ruta="tiempo-real"><b>Streaming</b><span>Clics</span><i></i><span>Pub/Sub</span><i></i><span>Dataflow</span><i></i><span>BigQuery</span></div>
+      </div>
+      <div class="destino" aria-hidden="true"><i></i><span>API</span><i></i><span>Apps y tablero</span></div>
+    </div>
+  </div></div>
+</header>
+
+<main class="ancho">
+  <p id="aviso-graficos" class="aviso" hidden>No se pudo cargar Chart.js desde cdn.jsdelivr.net. Los indicadores y las tablas siguen disponibles; revisa la conexión a internet para ver los gráficos.</p>
+
+  <section id="vista-historico" role="tabpanel" aria-labelledby="tab-historico">
+    <form class="filtros panel-filtros" id="filtros">
+      <label>Año <select name="anio"><option value="">Todos</option></select></label>
+      <label>Fuente <select name="fuente"><option value="">Todas</option></select></label>
+      <label>País <select name="pais"><option value="">Todos</option></select></label>
+      <button type="reset">Limpiar filtros</button>
+      <p>También puedes filtrar con un clic en el mapa, un país o una fuente.</p>
+    </form>
+    <p id="error-historico" class="aviso" role="alert" hidden></p>
+
+    <div class="kpis">
+      <div class="kpi azul"><span>Ventas (USD)</span><b id="k-ventas">–</b><small id="k-ventas-nota"></small><svg id="s-ventas" class="chispa" aria-hidden="true"></svg></div>
+      <div class="kpi verde"><span>Pedidos</span><b id="k-pedidos">–</b><small title="La vista cuenta pedidos por categoría">Un pedido con varias categorías suma una vez en cada una</small><svg id="s-pedidos" class="chispa" aria-hidden="true"></svg></div>
+      <div class="kpi naranja"><span>Ticket promedio (USD)</span><b id="k-ticket">–</b><small>Ventas ÷ pedidos</small><svg id="s-ticket" class="chispa" aria-hidden="true"></svg></div>
+    </div>
+
+    <div class="rejilla ancha-angosta">
+      <article class="tarjeta">
+        <h2>Ventas por mes</h2><p class="nota" id="nota-mes"></p>
+        <div class="lienzo" style="height:340px"><canvas id="g-mes" role="img" aria-label="Línea de ventas por mes y fuente"></canvas></div>
+        <details><summary>Ver como tabla</summary><div class="tabla" id="t-mes"></div></details>
+      </article>
+      <article class="tarjeta">
+        <h2>Ventas por fuente</h2><p class="nota">Participación en las ventas en USD</p>
+        <div class="lienzo" style="height:210px"><canvas id="g-fuente" role="img" aria-label="Anillo con la participación de cada fuente"></canvas></div>
+        <div id="l-fuente" class="fuentes"></div>
+        <details><summary>Ver como tabla</summary><div class="tabla" id="t-fuente"></div></details>
+      </article>
+    </div>
+
+    <div class="rejilla ancha-angosta">
+      <article class="tarjeta">
+        <h2>Dónde se vende</h2><p class="nota" id="nota-mapa">Ventas en USD por país</p>
+        <div class="lienzo mapa"><canvas id="g-mapa" role="img" aria-label="Mapa mundial de ventas por país"></canvas></div>
+        <div class="escala" id="escala" aria-hidden="true"><span id="escala-min"></span><i></i><span id="escala-max"></span></div>
+      </article>
+      <article class="tarjeta">
+        <h2>Top 10 de países</h2><p class="nota">USD acumulados</p>
+        <div class="lienzo" style="height:420px"><canvas id="g-paises" role="img" aria-label="Barras de los 10 países con más ventas"></canvas></div>
+        <details><summary>Ver como tabla</summary><div class="tabla" id="t-paises"></div></details>
+      </article>
+    </div>
+
+    <div class="rejilla">
+      <article class="tarjeta">
+        <h2>Top 10 de categorías</h2><p class="nota" id="nota-categorias">USD acumulados</p>
+        <div class="lienzo" style="height:400px"><canvas id="g-categorias" role="img" aria-label="Barras de las 10 categorías con más ventas"></canvas></div>
+        <details><summary>Ver como tabla</summary><div class="tabla" id="t-categorias"></div></details>
+      </article>
+      <article class="tarjeta">
+        <h2>Los meses fuertes de cada año</h2><p class="nota">Más oscuro = más cerca del mejor mes de ese año</p>
+        <div id="calor" class="calor"></div>
+      </article>
+    </div>
+  </section>
+
+  <section id="vista-tiempo-real" role="tabpanel" aria-labelledby="tab-tiempo-real" hidden>
+    <div class="estado" id="estado" data-estado="cargando">
+      <i class="pulso" aria-hidden="true"></i>
+      <strong id="estado-texto" role="status">Consultando…</strong>
+      <span id="estado-detalle"></span>
+      <span id="actualizado"></span>
+      <i class="avance" id="avance" aria-hidden="true"></i>
+    </div>
+
+    <h2 class="titulo-seccion">Últimos 15 minutos</h2>
+    <div class="kpis cuatro">
+      <div class="kpi azul"><span>Eventos</span><b id="r-eventos">–</b><svg id="s-eventos" class="chispa" aria-hidden="true"></svg></div>
+      <div class="kpi verde"><span>Compras</span><b id="r-compras">–</b><svg id="s-compras" class="chispa" aria-hidden="true"></svg></div>
+      <div class="kpi naranja"><span>Ingresos (USD)</span><b id="r-ingresos">–</b><svg id="s-ingresos" class="chispa" aria-hidden="true"></svg></div>
+      <div class="kpi violeta"><span>Conversión</span><b id="r-conversion">–</b><small>Compras ÷ vistas</small></div>
+    </div>
+
+    <div class="rejilla">
+      <article class="tarjeta">
+        <h2>Eventos por minuto</h2><p class="nota">Clics válidos, hora local. En naranja, el último minuto cerrado</p>
+        <div class="lienzo" style="height:250px"><canvas id="g-eventos" role="img" aria-label="Barras de eventos por minuto"></canvas></div>
+      </article>
+      <article class="tarjeta">
+        <h2>Ingresos por minuto</h2><p class="nota">USD, hora local</p>
+        <div class="lienzo" style="height:250px"><canvas id="g-ingresos" role="img" aria-label="Línea de ingresos por minuto"></canvas></div>
+      </article>
+    </div>
+    <div class="rejilla dos-tres">
+      <article class="tarjeta">
+        <h2>Embudo de compra</h2><p class="nota">De la vista a la compra, con la proporción sobre las vistas</p>
+        <div id="embudo" class="embudo"></div>
+      </article>
+      <article class="tarjeta">
+        <h2>Por categoría</h2><p class="nota">Ordenado por ingresos</p>
+        <div class="tabla" id="t-tiempo-real"></div>
+      </article>
+      <article class="tarjeta completa">
+        <details><summary>Ver el detalle por minuto como tabla</summary><div class="tabla" id="t-minutos"></div></details>
+      </article>
+    </div>
+  </section>
+
+  <section id="vista-apps" role="tabpanel" aria-labelledby="tab-apps" hidden>
+    <p id="error-apps" class="aviso" role="alert" hidden></p>
+    <div class="rejilla angosta-ancha">
+      <article class="tarjeta">
+        <p class="vertical v-naranja">Decisiones en tiempo real</p>
+        <h2>Qué destacar ahora en la app</h2>
+        <p class="nota">Categorías con más compras en los últimos 15 minutos</p>
+        <div class="telefono">
+          <div class="pantalla">
+            <p class="tel-titulo">Lo más comprado ahora</p>
+            <ol id="l-tendencias"></ol>
+          </div>
+        </div>
+        <p class="nota centrada">Ejemplo de cómo lo mostraría la app del cliente</p>
+        <a class="servicio" id="url-tendencias" target="_blank" rel="noopener"></a>
+      </article>
+      <article class="tarjeta">
+        <p class="vertical v-verde">Planes diarios de inventario</p>
+        <h2>Demanda por categoría</h2>
+        <p class="nota">Unidades por mes. La proyección es el promedio de los últimos 3 meses completos</p>
+        <form class="filtros" id="filtros-demanda">
+          <label>Categoría <select name="categoria"></select></label>
+          <label>País <select name="pais"><option value="">Todos</option></select></label>
+        </form>
+        <div class="cifras">
+          <div><span>Promedio mensual</span><b id="d-promedio">–</b><small id="d-promedio-usd"></small></div>
+          <div class="destacada"><span id="d-mes">Proyección</span><b id="d-proyeccion">–</b><small id="d-proyeccion-usd"></small></div>
+        </div>
+        <div class="lienzo" style="height:290px"><canvas id="g-demanda" role="img" aria-label="Línea de unidades por mes y proyección del mes siguiente"></canvas></div>
+        <details><summary>Ver como tabla</summary><div class="tabla" id="t-demanda"></div></details>
+        <a class="servicio" id="url-demanda" target="_blank" rel="noopener"></a>
+      </article>
+      <article class="tarjeta completa">
+        <p class="vertical v-azul">Informes operativos / OLAP</p>
+        <h2>Cómo va cada fuente, año a año</h2>
+        <p class="nota">Crecimiento de las ventas contra el año anterior. En gris, los años que no tienen los mismos meses con ventas</p>
+        <form class="filtros" id="filtros-reporte"><label>Año <select name="anio"><option value="">Todos</option></select></label></form>
+        <div class="tabla" id="t-reporte"></div>
+        <a class="servicio" id="url-reporte" target="_blank" rel="noopener"></a>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer class="ancho">RetailSmart, plataforma de datos en Google Cloud · <a href="/docs">Documentación de la API</a></footer>
+</body>
+</html>
